@@ -87,8 +87,8 @@ export class RouterApiService {
       const url = `${this.baseUrl}/goform/goform_get_cmd_process?cmd=get_token&isTest=false&_=${timestamp}`;
       const response = await this.makeRequest(url);
       this.token = response.token || '';
-    } catch (error) {
-      console.warn('Token fetch failed, continuing without token');
+    } catch {
+      // Token fetch is optional — some firmware versions don't support it
     }
   }
 
@@ -127,14 +127,6 @@ export class RouterApiService {
         rsrp = data3.rsrp;
       }
       rsrp = String(rsrp).replace('dBm', '').trim();
-
-      // Debug logging
-      console.log('Signal Debug:', {
-        'data2.sinr': data2.sinr,
-        'data3.sinr': data3.sinr,
-        'parsed_sinr': sinr,
-        'parsed_rsrp': rsrp
-      });
 
       return {
         pci: data1.nv_pci || '---',
@@ -252,8 +244,8 @@ export class RouterApiService {
         'POST',
         payload
       );
-    } catch (error) {
-      console.log('Reboot signal sent');
+    } catch {
+      // Expected — the router drops the connection during reboot
     }
   }
 }

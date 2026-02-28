@@ -1,6 +1,9 @@
 export { Button } from './ui/Button';
 export { Input } from './ui/Input';
 export { SignalMeter } from './ui/SignalMeter';
+export { StatusToast } from './ui/StatusToast';
+export { DisconnectBanner } from './ui/DisconnectBanner';
+export { ErrorBoundary } from './ui/ErrorBoundary';
 export { LoginCard } from './feature/LoginCard';
 export { SignalCard } from './feature/SignalCard';
 export { BandLockCard } from './feature/BandLockCard';

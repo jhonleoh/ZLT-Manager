@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../../constants/theme';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
 import { RouterCredentials } from '../../types/router';
+import { validateIPAddress, validateRequired } from '../../utils/validation';
+import { loadCredentials } from '../../services/credentialStore';
 
 interface LoginCardProps {
   onConnect: (credentials: RouterCredentials) => void;
@@ -13,11 +15,29 @@ interface LoginCardProps {
 
 export function LoginCard({ onConnect, isLoading, error }: LoginCardProps) {
   const [ip, setIp] = useState('192.168.254.254');
-  const [username, setUsername] = useState('admin');
-  const [password, setPassword] = useState('admin');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+
+  // Restore saved credentials on mount
+  useEffect(() => {
+    loadCredentials().then((saved) => {
+      if (saved) {
+        setIp(saved.ip);
+        setUsername(saved.username);
+        setPassword(saved.password);
+      }
+    });
+  }, []);
 
   const handleConnect = () => {
-    if (!ip || !username || !password) return;
+    const ipErr = validateIPAddress(ip);
+    if (ipErr) { setValidationError(ipErr); return; }
+    const userErr = validateRequired(username, 'Username');
+    if (userErr) { setValidationError(userErr); return; }
+    const passErr = validateRequired(password, 'Password');
+    if (passErr) { setValidationError(passErr); return; }
+    setValidationError(null);
     onConnect({ ip, username, password });
   };
 
@@ -50,7 +70,9 @@ export function LoginCard({ onConnect, isLoading, error }: LoginCardProps) {
         secureTextEntry
       />
 
-      {error && <Text style={styles.error}>{error}</Text>}
+      {(validationError || error) && (
+        <Text style={styles.error}>{validationError || error}</Text>
+      )}
 
       <Button
         title="Connect to Router"

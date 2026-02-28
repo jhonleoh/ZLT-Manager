@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { theme } from '../../constants/theme';
 import { Input } from '../ui/Input';
 import { Button } from '../ui/Button';
+import { validatePCI, validateEARFCN } from '../../utils/validation';
 
 interface FrequencyLockCardProps {
   onLockFrequency: (pci: string, earfcn: string) => void;
@@ -17,9 +18,14 @@ export function FrequencyLockCard({
 }: FrequencyLockCardProps) {
   const [pci, setPci] = useState('');
   const [earfcn, setEarfcn] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleLock = () => {
-    if (!pci || !earfcn) return;
+    const pciErr = validatePCI(pci);
+    if (pciErr) { setValidationError(pciErr); return; }
+    const earfcnErr = validateEARFCN(earfcn);
+    if (earfcnErr) { setValidationError(earfcnErr); return; }
+    setValidationError(null);
     onLockFrequency(pci, earfcn);
   };
 
@@ -43,6 +49,10 @@ export function FrequencyLockCard({
         placeholder="e.g., 1850"
         keyboardType="numeric"
       />
+
+      {validationError && (
+        <Text style={styles.validationError}>{validationError}</Text>
+      )}
 
       <View style={styles.buttonRow}>
         <View style={styles.buttonHalf}>
@@ -90,5 +100,10 @@ const styles = StyleSheet.create({
   },
   buttonHalf: {
     flex: 1,
+  },
+  validationError: {
+    color: theme.colors.error,
+    fontSize: theme.fontSize.sm,
+    marginBottom: theme.spacing.sm,
   },
 });

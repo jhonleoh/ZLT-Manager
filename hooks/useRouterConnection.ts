@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
-import { RouterCredentials, SignalData } from '../types/router';
+import { RouterCredentials } from '../types/router';
 import { RouterApiService } from '../services/routerApi';
+import { saveCredentials, clearCredentials } from '../services/credentialStore';
 
 export function useRouterConnection() {
   const [isConnected, setIsConnected] = useState(false);
@@ -19,6 +20,8 @@ export function useRouterConnection() {
       if (success) {
         setRouterApi(api);
         setIsConnected(true);
+        // Persist credentials for next launch
+        await saveCredentials(credentials);
         return true;
       } else {
         setError('Login failed. Check credentials.');
@@ -32,10 +35,11 @@ export function useRouterConnection() {
     }
   }, []);
 
-  const disconnect = useCallback(() => {
+  const disconnect = useCallback(async () => {
     setRouterApi(null);
     setIsConnected(false);
     setError(null);
+    await clearCredentials();
   }, []);
 
   return {

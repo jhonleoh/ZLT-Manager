@@ -1,13 +1,18 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { SignalData } from '../types/router';
 import { RouterApiService } from '../services/routerApi';
 
 const REFRESH_INTERVAL = 5000;
+const MAX_CONSECUTIVE_ERRORS = 5;
+const ERROR_BACKOFF_INTERVAL = 15000;
 
 export function useSignalMonitor(routerApi: RouterApiService | null) {
   const [signalData, setSignalData] = useState<SignalData | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [errorCount, setErrorCount] = useState(0);
+  const [connectionLost, setConnectionLost] = useState(false);
+  const errorCountRef = useRef(0);
 
   const fetchSignal = useCallback(async () => {
     if (!routerApi) return;
@@ -17,8 +22,15 @@ export function useSignalMonitor(routerApi: RouterApiService | null) {
       const data = await routerApi.getSignalData();
       setSignalData(data);
       setLastUpdate(new Date());
+      errorCountRef.current = 0;
+      setErrorCount(0);
+      setConnectionLost(false);
     } catch (error) {
-      console.error('Signal fetch error:', error);
+      errorCountRef.current += 1;
+      setErrorCount(errorCountRef.current);
+      if (errorCountRef.current >= MAX_CONSECUTIVE_ERRORS) {
+        setConnectionLost(true);
+      }
     } finally {
       setIsRefreshing(false);
     }
@@ -27,11 +39,23 @@ export function useSignalMonitor(routerApi: RouterApiService | null) {
   useEffect(() => {
     if (!routerApi) {
       setSignalData(null);
+      setErrorCount(0);
+      errorCountRef.current = 0;
+      setConnectionLost(false);
       return;
     }
 
     fetchSignal();
-    const interval = setInterval(fetchSignal, REFRESH_INTERVAL);
+
+    // Use longer interval after repeated errors
+    const getInterval = () =>
+      errorCountRef.current >= MAX_CONSECUTIVE_ERRORS
+        ? ERROR_BACKOFF_INTERVAL
+        : REFRESH_INTERVAL;
+
+    const interval = setInterval(() => {
+      fetchSignal();
+    }, getInterval());
 
     return () => clearInterval(interval);
   }, [routerApi, fetchSignal]);
@@ -40,51 +64,8 @@ export function useSignalMonitor(routerApi: RouterApiService | null) {
     signalData,
     isRefreshing,
     lastUpdate,
-    refresh: fetchSignal,
-  };
-}
-import { useState, useEffect, useCallback } from 'react';
-import { SignalData } from '../types/router';
-import { RouterApiService } from '../services/routerApi';
-
-const REFRESH_INTERVAL = 5000;
-
-export function useSignalMonitor(routerApi: RouterApiService | null) {
-  const [signalData, setSignalData] = useState<SignalData | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
-
-  const fetchSignal = useCallback(async () => {
-    if (!routerApi) return;
-
-    setIsRefreshing(true);
-    try {
-      const data = await routerApi.getSignalData();
-      setSignalData(data);
-      setLastUpdate(new Date());
-    } catch (error) {
-      console.error('Signal fetch error:', error);
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, [routerApi]);
-
-  useEffect(() => {
-    if (!routerApi) {
-      setSignalData(null);
-      return;
-    }
-
-    fetchSignal();
-    const interval = setInterval(fetchSignal, REFRESH_INTERVAL);
-
-    return () => clearInterval(interval);
-  }, [routerApi, fetchSignal]);
-
-  return {
-    signalData,
-    isRefreshing,
-    lastUpdate,
+    errorCount,
+    connectionLost,
     refresh: fetchSignal,
   };
 }
